@@ -46,6 +46,12 @@ class IntegrationTest(unittest.TestCase):
         expected = r""""t\super{h}i: ""n\~{a}\~{I}\~{R}i"t\super{h}\|+{u}: "\t{dZ}eI "p\super{h}i:"""
         self.assertEqual(tipa, expected)
 
+    def test_stacked_diacritics(self):
+        expected = r"\'{\~{o}}"
+        for vowel in ("ṍ", "õ\u0301", "o\u0303\u0301"):
+            with self.subTest(vowel=vowel):
+                self.assertEqual(IPA(vowel).to_tipa(), expected)
+
     def test_tone(self):
         """test with tone marks"""
         ipa = IPA("tʰjɛn˧˥ ʈʂʊŋ˥ pɑŋ˥ pʰɤŋ˧˥")

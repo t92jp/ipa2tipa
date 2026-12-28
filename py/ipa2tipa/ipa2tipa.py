@@ -1,4 +1,4 @@
-from unicodedata import decomposition
+from unicodedata import decomposition, normalize
 from .typedefs import UnicodeUnit, IPA
 from .data import UNI2TIPA, UNI2TIPA_TONE, UNI2TIPA_RTONE, UNI2TIPA_SUPSUB
 
@@ -14,7 +14,13 @@ class _IPAToTIPAConverter:
         xords = []
         for c in text:
             decom = decomposition(c)
-            xords.extend(code.lower() for code in decom.split()) if decom else xords.append(f"{ord(c):04x}")
+            if not decom:
+                xords.append(f"{ord(c):04x}")
+            elif decom.startswith("<"):
+                # Keep compatibility markers such as <super> and <sub>.
+                xords.extend(code.lower() for code in decom.split())
+            else:
+                xords.extend(f"{ord(part):04x}" for part in normalize("NFD", c))
         return xords
     
     def _group_characters(self, xords: list[str]) -> list[UnicodeUnit]:
