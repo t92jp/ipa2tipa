@@ -6,9 +6,18 @@ Try me from [t92.jp/ipa2tipa](https://t92.jp/ipa2tipa)
 
 # Project layout
 
-- uni2tipa: mapping tables
-- py/ipa2tipa: Python library
-- rs: Dioxus 0.7 web app
+| Path | Layer | Description |
+| :--- | :---- | :---------- |
+| uni2tipa/ | specification | Mapping tables shared by all implementations |
+| testdata/ | specification | Expected IPA -> TIPA input/output pairs shared by all implementations |
+| py/ipa2tipa/ | implementation | Python library (IPA -> TIPA) |
+| py/tipa2ipa/ | implementation | Experimental TIPA -> IPA conversion (Python) |
+| py/tests/ | verification | Python tests |
+| rs/ipa2tipa/ | implementation | Rust library (IPA -> TIPA) |
+| rs/ipa2tipa/tests/ | verification | Rust tests |
+| rs/app/ | application | Dioxus 0.7 web app using the Rust library |
+
+The IPA -> TIPA libraries never depend on experimental code, and tests use only the public API.
 
 ## uni2tipa (mapping tables)
 
@@ -23,7 +32,14 @@ Shared mapping tables used by both implementations.
 | uni2tipa-rtone.tsv | Reverse tone letters (codepoint -> tone number) |
 | uni2tipa-supsub.tsv | Superscript/subscript markers (codepoint -> macro) |
 
+## testdata (shared test cases)
+
+`testdata/ipa2tipa.tsv` lists IPA inputs and the expected TIPA output (tab-separated, with a note column).
+Both the Python and Rust tests run every case in this file.
+
 ## py (Python library)
+
+Run from `py/`:
 
 ```python
 from ipa2tipa import IPA
@@ -41,10 +57,49 @@ print(IPA("nãɪ̃").to_tipa())     # n\~{a}\~{I}
 print(IPA("tʰjɛn˧˥").to_tipa()) # t\super{h}jEn\tone{35}
 ```
 
-## rs (Dioxus web app)
+`py/ipa2tipa/data.py` is generated from `uni2tipa/*.tsv`. After editing the tables, regenerate it:
+
+```bash
+cd py
+python gen_data.py
+```
+
+Tests:
+
+```bash
+cd py
+python -m unittest discover -s tests
+```
+
+### tipa2ipa (experimental)
+
+`py/tipa2ipa` provides an incomplete TIPA -> IPA conversion. It depends on `ipa2tipa`, but not the other way around.
+
+```python
+from tipa2ipa import to_ipa
+
+print(to_ipa(r'"t\super{h}i:'))  # ˈtʰiː
+```
+
+## rs (Rust library and web app)
+
+`rs/` is a Cargo workspace with the `ipa2tipa` library crate and the web app.
+
+```rust
+println!("{}", ipa2tipa::to_tipa("tʰiː")); // t\super{h}i:
+```
+
+Tests:
 
 ```bash
 cd rs
+cargo test
+```
+
+Web app:
+
+```bash
+cd rs/app
 # requires dioxus-cli matching the dioxus version in rs/Cargo.lock
 # e.g. cargo binstall dioxus-cli@<version>
 dx serve
