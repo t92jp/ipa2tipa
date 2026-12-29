@@ -1,11 +1,6 @@
-[package]
-name = "ipa2tipa"
-version = "0.1.0"
-edition = "2021"
-
-[dependencies]
-dioxus = { version = "0.7", features = ["web"] }
-unicode-normalization = "0.1"
+[workspace]
+members = ["ipa2tipa", "app"]
+resolver = "2"
 
 [profile.release]
 opt-level = "z"

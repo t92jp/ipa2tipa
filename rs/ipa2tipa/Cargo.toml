@@ -1,0 +1,9 @@
+[package]
+name = "ipa2tipa"
+version = "0.1.0"
+edition = "2021"
+description = "Convert International Phonetic Alphabet (IPA) to TeX IPA (TIPA)"
+license = "MIT"
+
+[dependencies]
+unicode-normalization = "0.1"

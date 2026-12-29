@@ -7,4 +7,4 @@ base_path = "ipa2tipa"
 
 [web.watcher]
 reload_html = true
-watch_path = ["src", "Cargo.toml"]
+watch_path = ["src", "Cargo.toml", "../ipa2tipa/src", "../../uni2tipa"]

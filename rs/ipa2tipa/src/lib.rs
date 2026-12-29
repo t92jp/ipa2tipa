@@ -1,4 +1,3 @@
-use dioxus::prelude::*;
 use std::collections::HashMap;
 use std::sync::LazyLock;
 use unicode_normalization::UnicodeNormalization;
@@ -7,12 +6,12 @@ use unicode_normalization::UnicodeNormalization;
 
 type CodeMap = HashMap<u32, String>;
 
-static MAP_0: LazyLock<CodeMap> = LazyLock::new(|| parse_tsv(include_str!("../../uni2tipa/uni2tipa0.tsv")));
-static MAP_1: LazyLock<CodeMap> = LazyLock::new(|| parse_tsv(include_str!("../../uni2tipa/uni2tipa1.tsv")));
-static MAP_2: LazyLock<CodeMap> = LazyLock::new(|| parse_tsv(include_str!("../../uni2tipa/uni2tipa2.tsv")));
-static MAP_TONE: LazyLock<CodeMap> = LazyLock::new(|| parse_tsv(include_str!("../../uni2tipa/uni2tipa-tone.tsv")));
-static MAP_RTONE: LazyLock<CodeMap> = LazyLock::new(|| parse_tsv(include_str!("../../uni2tipa/uni2tipa-rtone.tsv")));
-static MAP_SUPSUB: LazyLock<CodeMap> = LazyLock::new(|| parse_tsv(include_str!("../../uni2tipa/uni2tipa-supsub.tsv")));
+static MAP_0: LazyLock<CodeMap> = LazyLock::new(|| parse_tsv(include_str!("../../../uni2tipa/uni2tipa0.tsv")));
+static MAP_1: LazyLock<CodeMap> = LazyLock::new(|| parse_tsv(include_str!("../../../uni2tipa/uni2tipa1.tsv")));
+static MAP_2: LazyLock<CodeMap> = LazyLock::new(|| parse_tsv(include_str!("../../../uni2tipa/uni2tipa2.tsv")));
+static MAP_TONE: LazyLock<CodeMap> = LazyLock::new(|| parse_tsv(include_str!("../../../uni2tipa/uni2tipa-tone.tsv")));
+static MAP_RTONE: LazyLock<CodeMap> = LazyLock::new(|| parse_tsv(include_str!("../../../uni2tipa/uni2tipa-rtone.tsv")));
+static MAP_SUPSUB: LazyLock<CodeMap> = LazyLock::new(|| parse_tsv(include_str!("../../../uni2tipa/uni2tipa-supsub.tsv")));
 
 fn parse_tsv(content: &str) -> CodeMap {
     content.lines()
@@ -27,15 +26,32 @@ fn parse_tsv(content: &str) -> CodeMap {
         .collect()
 }
 
+/// A unit of TIPA output.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Token {
+    /// A TIPA fragment converted from IPA.
     Known(String),
+    /// A character with no TIPA mapping.
     Unknown(char),
 }
 
 struct Unit {
     base: u32,
     modifiers: Vec<u32>,
+}
+
+// --- Public API ---
+
+/// Convert IPA to a sequence of TIPA tokens.
+///
+/// Characters that have no TIPA mapping are returned as [`Token::Unknown`].
+pub fn convert(input: &str) -> Vec<Token> {
+    IpaConverter::convert(input)
+}
+
+/// Convert IPA to a TIPA string. Unknown characters are rendered as `\*<char>`.
+pub fn to_tipa(input: &str) -> String {
+    convert(input).iter().map(Token::to_string).collect()
 }
 
 // --- Converter Logic ---
@@ -196,91 +212,8 @@ impl Token {
     }
 }
 
-// --- UI Components ---
-
-const FONT_CSS: &str = "https://fonts.googleapis.com/css2?family=Gentium+Book+Plus:ital,wght@0,400;0,700;1,400;1,700&display=swap";
-
-fn main() {
-    launch(App);
-}
-
-#[component]
-fn App() -> Element {
-    let mut ipa_input = use_signal(|| "ˈtʰiː ˌnãɪ̃ɾ̃iˈtʰu̟ː ˈd͡ʒeɪ ˈpʰiː".to_string());
-    let tokens = use_memo(move || IpaConverter::convert(&ipa_input.read()));
-    
-    rsx! {
-        document::Stylesheet { href: FONT_CSS }
-        div {
-            style: "padding: 20px; max-width: 800px; margin: 0 auto; font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;",
-            h1 { style: "color: #2c3e50; border-bottom: 2px solid #3498db; padding-bottom: 10px; margin-top: 0;", "IPA to TIPA" }
-            
-            div { style: "margin: 25px 0;",
-                label { display: "block", margin_bottom: "10px", font_weight: "600", color: "#34495e", "IPA Input" }
-                textarea {
-                    value: "{ipa_input}",
-                    oninput: move |evt| ipa_input.set(evt.value()),
-                    // Font set to Gentium Book Plus
-                    style: "width: 100%; height: 120px; padding: 15px; border: 1px solid #bdc3c7; border-radius: 8px; font-size: 20px; box-sizing: border-box; transition: border-color 0.2s; outline: none; font-family: 'Gentium Book Plus', serif;",
-                }
-            }
-
-            div { style: "margin: 25px 0;",
-                label { display: "block", margin_bottom: "10px", font_weight: "600", color: "#34495e", "TIPA Output" }
-                div {
-                    style: "width: 100%; min-height: 100px; padding: 15px; border: 1px solid #bdc3c7; border-radius: 8px; background: #fdfdfd; font-size: 18px; white-space: pre-wrap; font-family: 'Cascadia Code', 'Fira Code', 'Courier New', monospace; line-height: 1.6;",
-                    for token in tokens.read().iter() {
-                        match token {
-                            Token::Known(s) => rsx! { span { "{s}" } },
-                            Token::Unknown(c) => rsx! { span { style: "color: #e74c3c; font-weight: bold; background: #fee2e2; padding: 1px 3px; border-radius: 3px; font-family: 'Gentium Book Plus', serif;", "\\*{c}" } },
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
-
-// --- Tests ---
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn to_str(tokens: Vec<Token>) -> String {
-        tokens.iter().map(|t| t.raw()).collect()
-    }
-
-    #[test]
-    fn test_basics() {
-        assert!(to_str(IpaConverter::convert("ti")).contains("t"));
-    }
-
-    #[test]
-    fn test_super() {
-        let ipa = "ˈtʰiː ˌnãɪ̃ɾ̃iˈtʰu̟ː ˈd͡ʒeɪ ˈpʰiː";
-        let expected = r#""t\super{h}i: ""n\~{a}\~{I}\~{R}i"t\super{h}\|+{u}: "\t{dZ}eI "p\super{h}i:"#;
-        assert_eq!(to_str(IpaConverter::convert(ipa)), expected);
-    }
-
-    #[test]
-    fn test_tone() {
-        let ipa = "tʰjɛn˧˥ ʈʂʊŋ˥ pɑŋ˥ pʰɤŋ˧˥";
-        let expected = r#"t\super{h}jEn\tone{35} \:t{}\:s{}UN\tone{55} pAN\tone{55} p\super{h}7N\tone{35}"#;
-        assert_eq!(to_str(IpaConverter::convert(ipa)), expected);
-    }
-
-    #[test]
-    fn test_unknown() {
-        let ipa = "aあb";
-        let expected = r#"a\*あb"#;
-        assert_eq!(to_str(IpaConverter::convert(ipa)), expected);
-    }
-
-    #[test]
-    fn test_rtone() {
-        let ipa = "꜖a꜒꜔me";
-        let expected = r#"\rtone{11}a\rtone{53}me"#;
-        assert_eq!(to_str(IpaConverter::convert(ipa)), expected);
+impl std::fmt::Display for Token {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(&self.raw())
     }
 }
