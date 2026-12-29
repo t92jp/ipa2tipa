@@ -123,5 +123,3 @@ if __name__ == "__main__":
     print(f"Length: {len(ipa3)}")
     print(f"Upper: {ipa3.upper()}")
     print(f"Concatenation: {ipa3 + ' test'}")
-    print(f"Upper: {ipa3.upper()}")
-    print(f"Concatenation: {ipa3 + ' test'}")

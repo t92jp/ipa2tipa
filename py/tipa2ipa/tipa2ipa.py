@@ -1,6 +1,6 @@
 import re
-from .typedefs import IPA, TIPA
-from .data import UNI2TIPA, UNI2TIPA_TONE
+from ipa2tipa import IPA, TIPA
+from ipa2tipa.data import UNI2TIPA, UNI2TIPA_TONE
 
 TIPA2UNI = [{v: k for k, v in d.items() if v} for d in UNI2TIPA]
 TIPA2UNI_TONE = {v: k for k, v in UNI2TIPA_TONE.items() if v}
@@ -50,10 +50,15 @@ class _TIPAToIPAConverter:
         return result
 
 
+def to_ipa(tipa: str) -> IPA:
+    """Convert a TIPA string to IPA (experimental)."""
+    return IPA(_TIPAToIPAConverter().convert(tipa))
+
+
 if __name__ == "__main__":
     print("TIPA -> IPA")
     tipa = TIPA(r'"t\super{h}i:')
-    ipa = tipa.to_ipa()
+    ipa = to_ipa(tipa)
     print(f"TIPA: {tipa}")
     print(f"IPA: {ipa}")
     print(f"TIPA is str: {isinstance(tipa, str)}")
@@ -63,7 +68,7 @@ if __name__ == "__main__":
     print("IPA -> TIPA -> IPA")
     original_ipa = IPA("ˈtʰiː")
     tipa = original_ipa.to_tipa()
-    back_to_ipa = tipa.to_ipa()
+    back_to_ipa = to_ipa(tipa)
     print(f"Original IPA: {original_ipa}")
     print(f"TIPA: {tipa}")
     print(f"Back to IPA: {back_to_ipa}")

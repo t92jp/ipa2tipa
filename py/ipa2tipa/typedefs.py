@@ -14,6 +14,4 @@ class IPA(str):
 
 
 class TIPA(str):
-    def to_ipa(self) -> 'IPA':
-        from .tipa2ipa import _TIPAToIPAConverter
-        return IPA(_TIPAToIPAConverter().convert(self))
+    pass
