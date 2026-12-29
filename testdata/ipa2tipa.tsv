@@ -1,0 +1,15 @@
+# Shared IPA -> TIPA test cases for py/ and rs/.
+# Columns (tab-separated): IPA, expected TIPA, note. Lines starting with # are ignored.
+# Some IPA inputs differ only in Unicode normalization; see the note column.
+ti	ti	basic
+ˈtʰiː ˌnãɪ̃ɾ̃iˈtʰu̟ː ˈd͡ʒeɪ ˈpʰiː	"t\super{h}i: ""n\~{a}\~{I}\~{R}i"t\super{h}\|+{u}: "\t{dZ}eI "p\super{h}i:	stress, superscript, nasalization, tie bar
+tʰjɛn˧˥ ʈʂʊŋ˥ pɑŋ˥ pʰɤŋ˧˥	t\super{h}jEn\tone{35} \:t{}\:s{}UN\tone{55} pAN\tone{55} p\super{h}7N\tone{35}	tone letters
+꜖a꜒꜔me	\rtone{11}a\rtone{53}me	reverse tone letters
+ko̞ko̞	k\|`{o}k\|`{o}	lowered diacritic
+ṍ	\'{\~{o}}	stacked diacritics: precomposed (NFC)
+ṍ	\'{\~{o}}	stacked diacritics: partially decomposed
+ṍ	\'{\~{o}}	stacked diacritics: fully decomposed (NFD)
+[ˈtʰiː]	["t\super{h}i:]	phonetic brackets
+/a/	/a/	phonemic slashes
+(a)	(a)	parentheses
+aあb	a\*あb	unknown character
