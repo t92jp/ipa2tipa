@@ -13,3 +13,16 @@ ṍ	\'{\~{o}}	stacked diacritics: fully decomposed (NFD)
 /a/	/a/	phonemic slashes
 (a)	(a)	parentheses
 aあb	a\*あb	unknown character
+t͡s͡ʃ	\t{\t{ts}S}	nested tie bars
+̃a	\*̃a	dangling combining mark at start
+あ̃	\~{\*あ}	combining mark on unknown character
+a͡	a\*͡	tie bar with nothing after it
+˥́	\tone{55}\*́	combining mark after tone letter
+tⁿ kˡ	t\super{n} k\super{l}	superscript letters (nasal and lateral release)
+ᵊ	\super{@}	superscript schwa
+xᵢ	x\sub{i}	subscript letter
+aː𐞁	a:\super{:}	superscript length mark (Unicode 14)
+ọ́	\'{\.*{o}}	combining marks in non-canonical order
+ọ́	\'{\.*{o}}	combining marks in canonical order
+ʔˀ	P\super{P}	modifier letter without Unicode decomposition (listed in uni2tipa0.tsv)
+ᵊ̃	\super{\~{@}}	combining mark on superscript letter

@@ -30,7 +30,11 @@ Shared mapping tables used by both implementations.
 | uni2tipa2.tsv | TIPA macro taking 2 args (codepoint -> macro) |
 | uni2tipa-tone.tsv | Tone letters (codepoint -> tone number) |
 | uni2tipa-rtone.tsv | Reverse tone letters (codepoint -> tone number) |
-| uni2tipa-supsub.tsv | Superscript/subscript markers (codepoint -> macro) |
+| uni2tipa-supsub.tsv | Superscript/subscript (decomposition tag -> macro) |
+
+Input is decomposed with NFD and then looked up in these tables. Superscript/subscript letters whose
+Unicode decomposition is `<super>`/`<sub>` + a base character (e.g. `ʰ` = `<super>` + `h`) are converted
+from their base character (`\super{h}`), so they need no entries of their own.
 
 ## testdata (shared test cases)
 
@@ -95,6 +99,10 @@ Tests:
 cd rs
 cargo test
 ```
+
+Rust has no built-in access to Unicode decomposition tags, so `rs/ipa2tipa/src/supsub.rs` embeds the
+superscript/subscript characters. It is generated from Python's `unicodedata`; to update it to a newer
+Unicode version, run `python rs/ipa2tipa/gen_supsub.py` with a newer Python.
 
 Web app:
 

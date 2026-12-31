@@ -11,16 +11,26 @@ class _IPAToTIPAConverter:
 
     @staticmethod
     def _decompose(text: str) -> list[str]:
+        """Decompose into codepoints (NFD), except that a superscript/subscript
+        character becomes its decomposition tag (e.g. "<super>") followed by
+        its base character."""
         xords = []
+        pending = ""
+
+        def flush():
+            xords.extend(f"{ord(c):04x}" for c in normalize("NFD", pending))
+
         for c in text:
-            decom = decomposition(c)
-            if not decom:
-                xords.append(f"{ord(c):04x}")
-            elif decom.startswith("<"):
-                # Keep compatibility markers such as <super> and <sub>.
-                xords.extend(code.lower() for code in decom.split())
+            parts = decomposition(c).split()
+            if len(parts) == 2 and parts[0] in UNI2TIPA_SUPSUB:
+                # Superscripts/subscripts are starters (combining class 0), so
+                # splitting the NFD input here keeps the canonical ordering.
+                flush()
+                pending = ""
+                xords.extend([parts[0], parts[1].lower()])
             else:
-                xords.extend(f"{ord(part):04x}" for part in normalize("NFD", c))
+                pending += c
+        flush()
         return xords
     
     def _group_characters(self, xords: list[str]) -> list[UnicodeUnit]:
@@ -47,15 +57,21 @@ class _IPAToTIPAConverter:
                 while i >= 0 and xords[i] in UNI2TIPA[1]:
                     modifiers.insert(0, xords[i])
                     i -= 1
-                if i >= 0: 
+                # Tone letters cannot take modifiers; leave them to the tone
+                # branches and treat the modifiers as dangling.
+                if i >= 0 and xords[i] not in UNI2TIPA_TONE and xords[i] not in UNI2TIPA_RTONE:
                     base = xords[i]
                     i -= 1
-                if i >= 0 and xords[i] in UNI2TIPA_SUPSUB:
-                    modifiers.append(xords[i])
-                    i -= 1
+                    if i >= 0 and xords[i] in UNI2TIPA_SUPSUB:
+                        modifiers.append(xords[i])
+                        i -= 1
 
             if base is not None:
                 chars.insert(0, UnicodeUnit(base, modifiers) if modifiers else UnicodeUnit(base))
+            else:
+                # Dangling modifiers (no base character before them) are kept
+                # as standalone characters instead of being dropped.
+                chars[0:0] = [UnicodeUnit(m) for m in modifiers]
         
         return chars
     
@@ -77,7 +93,8 @@ class _IPAToTIPAConverter:
                 # Not a tone character, process as regular character
                 if char.base in UNI2TIPA[0]:
                     base = UNI2TIPA[0][char.base]
-                elif char.base in UNI2TIPA[2]:
+                elif char.base in UNI2TIPA[2] and not char.modifiers:
+                    # Kept as a code; joined with its neighbors below.
                     base = char.base
                 else:
                     base = r"\*" + chr(int(char.base, 16))
@@ -91,13 +108,21 @@ class _IPAToTIPAConverter:
                         base = rf"\*{chr(int(modifier, 16))}{{{base}}}"
                 result.append(base)
 
+        # Binary macros (tie bars) join the characters on both sides.
+        # A tie bar that cannot be joined is kept as an unknown character.
+        def unjoined(x: str) -> str:
+            return r"\*" + chr(int(x, 16)) if x in UNI2TIPA[2] else x
+
         i = 0
-        while i < len(result) - 1:
+        while i < len(result):
             if result[i] in UNI2TIPA[2]:
-                result[i-1] = f"{UNI2TIPA[2][result[i]]}{{{result[i-1]}{result[i+1]}}}"
-                result = result[:i] + result[i+2:]
-            else:
-                i += 1
+                if 0 < i < len(result) - 1:
+                    prev, next_ = unjoined(result[i-1]), unjoined(result[i+1])
+                    result[i-1] = f"{UNI2TIPA[2][result[i]]}{{{prev}{next_}}}"
+                    result = result[:i] + result[i+2:]
+                    continue
+                result[i] = unjoined(result[i])
+            i += 1
 
         return ''.join(result)
 

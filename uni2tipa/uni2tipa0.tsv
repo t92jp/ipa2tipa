@@ -141,11 +141,6 @@
 02ad	\bibridge{}
 02ae	\textlhtlongy{}
 02af	\textlhtlongy{}
-02b0	\super{h}
-02b1	\super{H}
-02b2	\super{j}
-02b4	\super{\*r{}}
-02b7	\super{w}
 02bc	'
 02c0	\super{P}
 02c8	"
@@ -155,12 +150,9 @@
 02d4	\|`{}
 02d5	\|'{}
 02de	\textrhoticity{}
-02e0	\super{G}
-02e4	\super{Q}
 031a	\textcorner{}
 032b	\textopencorner{}
 03b2	B
 03b8	T
 03c7	X
 2a0e	\textdoublebaresh
-
