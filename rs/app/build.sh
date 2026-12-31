@@ -1,5 +1,5 @@
 #!/bin/sh
-# Build the web app into <repo>/out/ipa2tipa (used by Cloudflare Pages).
+# Build the web app into <repo>/out/ipa2tipa (used by Cloudflare Workers Builds).
 #
 #   sh rs/app/build.sh
 #
