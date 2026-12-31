@@ -119,6 +119,8 @@ cd rs/app
 dx serve
 ```
 
+`sh rs/app/build.sh` builds the release version into `out/ipa2tipa` (the Cloudflare Pages build command).
+
 ## License
 
 MIT
