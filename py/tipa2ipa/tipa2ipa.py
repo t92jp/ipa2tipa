@@ -13,6 +13,7 @@ The parser reads exactly the TIPA that ipa2tipa produces:
 At each position the longest matching form wins, so "\super{P}" (U+02C0)
 beats "\super{", and '""' (ˌ) beats '"' (ˈ).
 """
+from typing import Literal, assert_never
 from unicodedata import normalize
 
 from ipa2tipa import IPA
@@ -29,16 +30,21 @@ class TIPAParseError(ValueError):
         self.pos = pos
 
 
+_Kind = Literal["zero", "one", "supsub", "two", "tone", "rtone", "group", "unknown"]
+
 # (prefix, kind, value); prefixes of group-taking forms include the "{".
-_FORMS = sorted(
-    [(tipa, "zero", char) for tipa, char in tables.ZERO_ARY.items()]
-    + [(macro + "{", "one", mark) for macro, mark in tables.ONE_ARY.items()]
-    + [(macro + "{", "supsub", tag) for macro, tag in tables.SUPSUB_TAG.items()]
-    + [(macro + "{", "two", tie) for macro, tie in tables.TWO_ARY.items()]
-    + [("\\tone{", "tone", tables.TONE), ("\\rtone{", "tone", tables.RTONE)]
-    + [("{", "group", None), ("\\*", "unknown", None)],
-    key=lambda form: -len(form[0]),
-)
+# value is the character, mark, tag or tie bar; "" for kinds that need none.
+_FORMS: list[tuple[str, _Kind, str]] = [
+    *((tipa, "zero", char) for tipa, char in tables.ZERO_ARY.items()),
+    *((macro + "{", "one", mark) for macro, mark in tables.ONE_ARY.items()),
+    *((macro + "{", "supsub", tag) for macro, tag in tables.SUPSUB_TAG.items()),
+    *((macro + "{", "two", tie) for macro, tie in tables.TWO_ARY.items()),
+    ("\\tone{", "tone", ""),
+    ("\\rtone{", "rtone", ""),
+    ("{", "group", ""),
+    ("\\*", "unknown", ""),
+]
+_FORMS.sort(key=lambda form: -len(form[0]))
 
 
 class _Parser:
@@ -99,8 +105,10 @@ class _Parser:
         if kind == "supsub":
             return self.supsub(value)
         if kind == "tone":
-            return self.tone(value)
-        raise AssertionError(kind)
+            return self.tone(tables.TONE)
+        if kind == "rtone":
+            return self.tone(tables.RTONE)
+        assert_never(kind)
 
     def supsub(self, tag: str) -> str:
         start = self.pos
