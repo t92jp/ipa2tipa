@@ -1,47 +1,90 @@
-"""Tests for the experimental tipa2ipa package.
+"""Tests for the experimental tipa2ipa package (TIPA -> IPA).
 
-Known limitations are recorded as expected failures, so fixing one of
-them makes the test suite report an unexpected success.
+The main property is that to_ipa inverts ipa2tipa:
+- shared cases: to_ipa(TIPA) == NFC(IPA) for testdata/ipa2tipa.tsv
+- random IPA: to_tipa(to_ipa(to_tipa(s))) == to_tipa(s), i.e. to_ipa
+  restores an IPA string with the same TIPA, even where several IPA
+  strings share one TIPA form (e.g. "˥" and "˥˥" are both \tone{55})
 
 Run from py/:  python -m unittest discover -s tests
 """
+import random
 import unittest
 from unicodedata import normalize
 
 from ipa2tipa import IPA
-from tipa2ipa import to_ipa
+from ipa2tipa.data import UNI2TIPA, UNI2TIPA_RTONE, UNI2TIPA_TONE
+from test_ipa2tipa import CASES_PATH, load_cases
+from tipa2ipa import TIPAParseError, to_ipa
 
 
-def nfd(s: str) -> str:
-    return normalize("NFD", s)
+class SharedCasesTest(unittest.TestCase):
+
+    def test_shared_cases_round_trip(self):
+        for ipa, tipa, note in load_cases(CASES_PATH):
+            with self.subTest(note=note, tipa=tipa):
+                self.assertEqual(to_ipa(tipa), normalize("NFC", ipa))
 
 
-class ToIPATest(unittest.TestCase):
+class AmbiguityTest(unittest.TestCase):
+    """Where several IPA strings share one TIPA form, the documented one is restored."""
 
-    def test_returns_ipa(self):
-        self.assertIsInstance(to_ipa("ti"), IPA)
+    def test_single_tone_letter(self):
+        self.assertEqual(to_ipa(r"\tone{55}"), "˥")
 
-    def test_superscript_and_stress(self):
-        self.assertEqual(to_ipa(r'"t\super{h}i:'), "ˈtʰiː")
+    def test_secondary_stress(self):
+        self.assertEqual(to_ipa('""'), "ˌ")
 
-    def test_tone(self):
-        self.assertEqual(to_ipa(r"t\super{h}jEn\tone{35}"), "tʰjɛn˧˥")
+    def test_superscript_prefers_modifier_letter(self):
+        self.assertEqual(to_ipa(r"\super{a}"), "ᵃ")  # not U+00AA ª
+        self.assertEqual(to_ipa(r"\super{3}"), "ᶟ")  # superscript of ɜ
 
-    def test_round_trip_nasalization(self):
-        ipa = "nãɪ̃"
-        self.assertEqual(nfd(to_ipa(IPA(ipa).to_tipa())), nfd(ipa))
+    def test_accent_prefers_combining_mark(self):
+        # \|' is shared by U+02D4 MODIFIER LETTER UP TACK and U+031D COMBINING UP TACK BELOW.
+        self.assertEqual(to_ipa(r"\|'{e}"), "e\u031d")
 
-    @unittest.expectedFailure
-    def test_tie_bar(self):
-        self.assertEqual(to_ipa(r"\t{dZ}eI"), "d͡ʒeɪ")
+    def test_accent_without_tipa_form(self):
+        # Accents mapped to an empty TIPA macro cannot be restored.
+        self.assertEqual(to_ipa("{o}"), "o")
 
-    @unittest.expectedFailure
-    def test_reverse_tone(self):
-        self.assertEqual(to_ipa(r"\rtone{11}a"), "꜖a")
 
-    @unittest.expectedFailure
-    def test_stacked_diacritics(self):
-        self.assertEqual(nfd(to_ipa(r"\'{\~{o}}")), nfd("ṍ"))
+class RandomRoundTripTest(unittest.TestCase):
+
+    def test_random_round_trip(self):
+        chars = [chr(int(code, 16)) for table in UNI2TIPA for code in table]
+        chars += [chr(int(code, 16)) for code in (*UNI2TIPA_TONE, *UNI2TIPA_RTONE)]
+        chars += ["ʰ", "ⁿ", "ᵊ", "ᵢ", "ã", "あ"]
+        # Excluded:
+        # - accents with an empty TIPA form produce "{x}", which cannot be inverted
+        # - U+02D4/U+02D5 share their accent macros with combining marks, which
+        #   are restored instead and reorder under NFC, changing the nesting
+        chars = [c for c in chars
+                 if UNI2TIPA[1].get(f"{ord(c):04x}", None) != "" and c not in "\u02d4\u02d5"]
+        rng = random.Random(0)
+        for _ in range(3000):
+            s = IPA("".join(rng.choice(chars) for _ in range(rng.randint(1, 6))))
+            tipa = s.to_tipa()
+            with self.subTest(ipa=ascii(s), tipa=tipa):
+                self.assertEqual(IPA(to_ipa(tipa)).to_tipa(), tipa)
+
+
+class ErrorTest(unittest.TestCase):
+
+    def test_unknown_character(self):
+        # Note: an unknown macro such as \foo is not an error, because
+        # ipa2tipa writes U+005C itself as a lone backslash (uni2tipa0.tsv).
+        with self.assertRaises(TIPAParseError) as ctx:
+            to_ipa("a\u20ac")
+        self.assertEqual(ctx.exception.pos, 1)
+
+    def test_unbalanced_braces(self):
+        for tipa in [r"\~{a", "a}", r"\t{a}"]:
+            with self.subTest(tipa=tipa), self.assertRaises(TIPAParseError):
+                to_ipa(tipa)
+
+    def test_invalid_tone(self):
+        with self.assertRaises(TIPAParseError):
+            to_ipa(r"\tone{9}")
 
 
 if __name__ == "__main__":

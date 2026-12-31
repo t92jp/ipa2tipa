@@ -1,76 +1,134 @@
-import re
-from ipa2tipa import IPA, TIPA
-from ipa2tipa.data import UNI2TIPA, UNI2TIPA_TONE
+r"""TIPA -> IPA conversion: the inverse of ipa2tipa.
 
-TIPA2UNI = [{v: k for k, v in d.items() if v} for d in UNI2TIPA]
-TIPA2UNI_TONE = {v: k for k, v in UNI2TIPA_TONE.items() if v}
+The parser reads exactly the TIPA that ipa2tipa produces:
+
+    unit := ZERO_ARY form            "a", "\textg{}", '"'
+          | ONE_ARY macro "{" unit "}"          -> unit + combining mark
+          | SUPSUB macro "{" unit "}"           -> superscript/subscript of unit
+          | TWO_ARY macro "{" unit unit "}"     -> unit + tie bar + unit
+          | ("\tone" | "\rtone") "{" digits "}" -> tone letters
+          | "{" unit "}"                        -> unit (accent with no TIPA form)
+          | "\*" char                           -> char (no TIPA mapping)
+
+At each position the longest matching form wins, so "\super{P}" (U+02C0)
+beats "\super{", and '""' (ˌ) beats '"' (ˈ).
+"""
+from unicodedata import normalize
+
+from ipa2tipa import IPA
+
+from . import tables
 
 
-class _TIPAToIPAConverter:
-    def convert(self, tipa_string: str) -> str:
-        """TIPA文字列をIPA文字列に変換（簡易実装）"""
-        result = tipa_string
-        
-        superscript_map = {
-            'h': '\u02b0', 'ɦ': '\u02b1', 'j': '\u02b2', 'r': '\u02b3',
-            'ɹ': '\u02b4', 'ʁ': '\u02b6', 'w': '\u02b7', 'y': '\u02b8',
-            'ʕ': '\u02c1', 'l': '\u02e1', 's': '\u02e2', 'x': '\u02e3',
-            'ɣ': '\u02e0', 'n': '\u207f', 'ŋ': '\u1d45',
-        }
-        for base, superscript in superscript_map.items():
-            result = result.replace(rf'\super{{{base}}}', superscript)
-        
-        # accents
-        result = result.replace('""', 'ˌ')  # secondary stress
-        result = result.replace('"', 'ˈ')  # primary stress
-        
-        # tonals
-        tone_pattern = r'\\tone\{([0-9]+)\}'
-        def replace_tone(match):
-            digits = match.group(1)
-            return ''.join(chr(int(TIPA2UNI_TONE[d], 16)) for d in digits if d in TIPA2UNI_TONE)
-        result = re.sub(tone_pattern, replace_tone, result)
-        
-        # 2-aries
-        for tipa_cmd, uni in sorted(TIPA2UNI[2].items(), key=lambda x: -len(x[0])):
-            pattern = re.escape(tipa_cmd) + r'\{(.+?)\}'
-            replacement = chr(int(uni, 16)) + r'\1'
-            result = re.sub(pattern, replacement, result)
-        
-        # 1-aries
-        for tipa_cmd, uni in sorted(TIPA2UNI[1].items(), key=lambda x: -len(x[0])):
-            pattern = re.escape(tipa_cmd) + r'\{(.+?)\}'
-            replacement = r'\1' + chr(int(uni, 16))
-            result = re.sub(pattern, replacement, result)
-        
-        # 0-aries
-        for tipa_cmd, uni in sorted(TIPA2UNI[0].items(), key=lambda x: -len(x[0])):
-            result = result.replace(tipa_cmd, chr(int(uni, 16)))
-        
-        return result
+class TIPAParseError(ValueError):
+    """The input is not TIPA that ipa2tipa could have produced."""
+
+    def __init__(self, message: str, text: str, pos: int):
+        super().__init__(f"{message} at position {pos}: {text[pos:pos + 20]!r}")
+        self.text = text
+        self.pos = pos
+
+
+# (prefix, kind, value); prefixes of group-taking forms include the "{".
+_FORMS = sorted(
+    [(tipa, "zero", char) for tipa, char in tables.ZERO_ARY.items()]
+    + [(macro + "{", "one", mark) for macro, mark in tables.ONE_ARY.items()]
+    + [(macro + "{", "supsub", tag) for macro, tag in tables.SUPSUB_TAG.items()]
+    + [(macro + "{", "two", tie) for macro, tie in tables.TWO_ARY.items()]
+    + [("\\tone{", "tone", tables.TONE), ("\\rtone{", "tone", tables.RTONE)]
+    + [("{", "group", None), ("\\*", "unknown", None)],
+    key=lambda form: -len(form[0]),
+)
+
+
+class _Parser:
+    def __init__(self, text: str):
+        self.text = text
+        self.pos = 0
+
+    def error(self, message: str) -> TIPAParseError:
+        return TIPAParseError(message, self.text, self.pos)
+
+    def parse(self) -> str:
+        units = self.units()
+        if self.pos < len(self.text):
+            raise self.error("unexpected '}'")
+        return "".join(units)
+
+    def units(self) -> list[str]:
+        """Parse units up to the end of input or a closing brace."""
+        units = []
+        while self.pos < len(self.text) and self.text[self.pos] != "}":
+            units.append(self.unit())
+        return units
+
+    def group(self, count: int) -> list[str]:
+        """Parse exactly `count` units followed by "}" (the "{" is already consumed)."""
+        start = self.pos
+        units = self.units()
+        if self.pos >= len(self.text):
+            raise self.error("missing '}'")
+        if len(units) != count:
+            self.pos = start
+            raise self.error(f"expected {count} unit(s) in braces, found {len(units)}")
+        self.pos += 1
+        return units
+
+    def unit(self) -> str:
+        for prefix, kind, value in _FORMS:
+            if self.text.startswith(prefix, self.pos):
+                break
+        else:
+            raise self.error("unknown TIPA")
+        self.pos += len(prefix)
+
+        if kind == "zero":
+            return value
+        if kind == "unknown":
+            if self.pos >= len(self.text):
+                raise self.error("missing character after \\*")
+            self.pos += 1
+            return self.text[self.pos - 1]
+        if kind == "group":
+            return self.group(1)[0]
+        if kind == "one":
+            return self.group(1)[0] + value
+        if kind == "two":
+            first, second = self.group(2)
+            return first + value + second
+        if kind == "supsub":
+            return self.supsub(value)
+        if kind == "tone":
+            return self.tone(value)
+        raise AssertionError(kind)
+
+    def supsub(self, tag: str) -> str:
+        start = self.pos
+        inner = self.group(1)[0]
+        # The tag applies to the base character; any marks inside stay after it.
+        char = tables.SUPSUB_CHAR.get((tag, inner[0]))
+        if char is None:
+            self.pos = start
+            raise self.error(f"no {tag} form of {inner[0]!r}")
+        return char + inner[1:]
+
+    def tone(self, letters: dict[str, str]) -> str:
+        end = self.text.find("}", self.pos)
+        if end < 0:
+            raise self.error("missing '}'")
+        digits = self.text[self.pos:end]
+        if not digits or any(d not in letters for d in digits):
+            raise self.error(f"invalid tone digits {digits!r}")
+        self.pos = end + 1
+        # ipa2tipa writes a single tone letter as a doubled digit ("˥" -> "55").
+        if len(digits) == 2 and digits[0] == digits[1]:
+            digits = digits[0]
+        return "".join(letters[d] for d in digits)
 
 
 def to_ipa(tipa: str) -> IPA:
-    """Convert a TIPA string to IPA (experimental)."""
-    return IPA(_TIPAToIPAConverter().convert(tipa))
+    """Convert TIPA produced by ipa2tipa back to IPA (NFC).
 
-
-if __name__ == "__main__":
-    print("TIPA -> IPA")
-    tipa = TIPA(r'"t\super{h}i:')
-    ipa = to_ipa(tipa)
-    print(f"TIPA: {tipa}")
-    print(f"IPA: {ipa}")
-    print(f"TIPA is str: {isinstance(tipa, str)}")
-    print(f"IPA is str: {isinstance(ipa, str)}")
-    print()
-
-    print("IPA -> TIPA -> IPA")
-    original_ipa = IPA("ˈtʰiː")
-    tipa = original_ipa.to_tipa()
-    back_to_ipa = to_ipa(tipa)
-    print(f"Original IPA: {original_ipa}")
-    print(f"TIPA: {tipa}")
-    print(f"Back to IPA: {back_to_ipa}")
-    print(f"Match: {original_ipa == back_to_ipa}")
-
+    Raises TIPAParseError for input ipa2tipa could not have produced.
+    """
+    return IPA(normalize("NFC", _Parser(tipa).parse()))

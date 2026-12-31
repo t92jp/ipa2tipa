@@ -77,13 +77,19 @@ python -m unittest discover -s tests
 
 ### tipa2ipa (experimental)
 
-`py/tipa2ipa` provides an incomplete TIPA -> IPA conversion. It depends on `ipa2tipa`, but not the other way around.
+`py/tipa2ipa` converts TIPA produced by `ipa2tipa` back to IPA (NFC). It derives its tables from the same
+`uni2tipa/*.tsv`, and depends on `ipa2tipa`, but not the other way around.
 
 ```python
 from tipa2ipa import to_ipa
 
 print(to_ipa(r'"t\super{h}i:'))  # ˈtʰiː
+print(to_ipa(r'\t{dZ}eI'))      # d͡ʒeɪ
 ```
+
+Where several IPA strings share one TIPA form, a fixed one is restored: `\tone{55}` -> `˥` (not `˥˥`),
+`""` -> `ˌ` (not `ˈˈ`), accent macros -> combining marks, superscripts -> modifier letters.
+Input that `ipa2tipa` could not have produced raises `TIPAParseError`.
 
 ## rs (Rust library and web app)
 
