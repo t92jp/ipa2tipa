@@ -1,5 +1,5 @@
-02d4	\|`
-02d5	\|'
+02d4	\|'
+02d5	\|`
 02d7	\textsubbar
 0300	\`
 0301	\'
@@ -14,8 +14,8 @@
 030c	\v
 030d	\textvbaraccent
 030e	\textdoublevbaraccent
-030f	\H*e
-0310	\textdotbrave
+030f	\H*
+0310	\textdotbreve
 0311	\|c
 0312	
 0313	

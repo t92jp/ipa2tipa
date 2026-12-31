@@ -20,9 +20,15 @@ a͡	a\*͡	tie bar with nothing after it
 ˥́	\tone{55}\*́	combining mark after tone letter
 tⁿ kˡ	t\super{n} k\super{l}	superscript letters (nasal and lateral release)
 ᵊ	\super{@}	superscript schwa
-xᵢ	x\sub{i}	subscript letter
+xᵢ	x\textsubscript{i}	subscript letter
 aː𐞁	a:\super{:}	superscript length mark (Unicode 14)
 ọ́	\'{\.*{o}}	combining marks in non-canonical order
 ọ́	\'{\.*{o}}	combining marks in canonical order
 ʔˀ	P\super{P}	modifier letter without Unicode decomposition (listed in uni2tipa0.tsv)
 ᵊ̃	\super{\~{@}}	combining mark on superscript letter
+ʅɿ	\textvibyi{}\textlhtlongi{}	apical vowels (Sinology)
+ʮʯ	\textlhtlongy{}\textvibyy{}	rounded apical vowels (Sinology)
+ɟa	\textbardotlessj{}a	symbol macro followed by a letter
+ȁ	\H*{a}	double grave
+a̐	\textdotbreve{a}	candrabindu
+e̝ e̞	\|'{e} \|`{e}	raised and lowered

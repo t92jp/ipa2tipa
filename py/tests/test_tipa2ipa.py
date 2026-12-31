@@ -40,8 +40,10 @@ class AmbiguityTest(unittest.TestCase):
         self.assertEqual(to_ipa(r"\super{3}"), "ᶟ")  # superscript of ɜ
 
     def test_accent_prefers_combining_mark(self):
-        # \|' is shared by U+02D4 MODIFIER LETTER UP TACK and U+031D COMBINING UP TACK BELOW.
-        self.assertEqual(to_ipa(r"\|'{e}"), "e\u031d")
+        # \|' is shared by U+02D4 MODIFIER LETTER UP TACK and U+031D COMBINING UP TACK BELOW,
+        # \|` by U+02D5 MODIFIER LETTER DOWN TACK and U+031E COMBINING DOWN TACK BELOW.
+        self.assertEqual(IPA("e\u02d4 e\u02d5").to_tipa(), r"\|'{e} \|`{e}")
+        self.assertEqual(to_ipa(r"\|'{e} \|`{e}"), "e\u031d e\u031e")
 
     def test_accent_without_tipa_form(self):
         # Accents mapped to an empty TIPA macro cannot be restored.
@@ -70,12 +72,12 @@ class RandomRoundTripTest(unittest.TestCase):
 
 class ErrorTest(unittest.TestCase):
 
-    def test_unknown_character(self):
-        # Note: an unknown macro such as \foo is not an error, because
-        # ipa2tipa writes U+005C itself as a lone backslash (uni2tipa0.tsv).
-        with self.assertRaises(TIPAParseError) as ctx:
-            to_ipa("a\u20ac")
-        self.assertEqual(ctx.exception.pos, 1)
+    def test_unknown(self):
+        for tipa in ["a\u20ac", r"a\foo{b}"]:
+            with self.subTest(tipa=tipa), \
+                    self.assertRaises(TIPAParseError) as ctx:
+                to_ipa(tipa)
+            self.assertEqual(ctx.exception.pos, 1)
 
     def test_unbalanced_braces(self):
         for tipa in [r"\~{a", "a}", r"\t{a}"]:
